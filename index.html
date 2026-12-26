@@ -1557,6 +1557,26 @@
 </nav>
 
 <script>
+/* লগইন টোকেন স্কুলের প্রতিটি অনুরোধে যোগ করে */
+(function () {
+  const base = 'https://script.google.com/macros/';
+  const token = () => localStorage.getItem('mlisToken') || '';
+  const d = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, 'src');
+  Object.defineProperty(HTMLScriptElement.prototype, 'src', { configurable: true, get: d.get, set(v) {
+    if (String(v).startsWith(base)) v += '&token=' + encodeURIComponent(token());
+    d.set.call(this, v);
+  } });
+  const f = window.fetch.bind(window);
+  window.fetch = (u, o) => {
+    if (typeof u === 'string' && u.startsWith(base)) {
+      if (o && o.body) o = Object.assign({}, o, { body: JSON.stringify(Object.assign(JSON.parse(o.body), { token: token() })) });
+      else u += (u.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token());
+    }
+    return f(u, o);
+  };
+})();
+</script>
+<script>
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwCZ8vS0xhtRGKMRKPjna7Mvl24KH50hLD_J_yiHiQB__XwXgBo9MkU6XD3fNzffHY/exec';
   const FALLBACK_AVATAR = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48" fill="#cbd5e1"/><text x="50%" y="56%" font-size="18" text-anchor="middle" fill="#475569">👤</text></svg>');
 
@@ -3746,6 +3766,161 @@
   setInterval(sync, 60000);
   sync();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+})();
+</script>
+<style>
+#pub[hidden]{display:none}
+#pub{position:fixed;inset:0;z-index:99999;overflow:auto;background:#fbfcfe;color:#17243a;font:16px/1.7 'Hind Siliguri',sans-serif;--c:#12325b}
+#pub h1,#pub h2{font-family:'Noto Serif Bengali',serif;line-height:1.35;margin:0 0 12px}
+#pub .bar{display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:12px 6%;border-bottom:4px solid #c99a2e}
+#pub .hero{background:var(--c);color:#fff;padding:64px 6%}#pub h1{font-size:clamp(28px,6vw,52px)}
+#pub section{padding:36px 6%;max-width:880px;margin:auto}#pub p{white-space:pre-line}
+#pub li{padding:10px 0;border-bottom:1px solid #dbe2ee}#pub ul{padding:0;list-style:none}
+#pub .pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}#pub .pics img{width:100%;aspect-ratio:4/3;object-fit:cover}
+#pub input,#pub select,#pub textarea,#loginBox input,#tab-website input,#tab-website textarea{width:100%;box-sizing:border-box;padding:11px;margin:5px 0;border:1px solid #b8c4d8;border-radius:6px;font:inherit;background:#fff;color:#17243a}
+.wbtn{background:#12325b;color:#fff;border:0;border-radius:6px;padding:10px 18px;font:inherit;cursor:pointer;margin:4px 4px 4px 0}
+#loginBox{border:0;border-radius:10px;padding:22px;width:min(340px,86vw)}
+body.role-teacher .bottom-nav .nav-btn:not([data-tab^="scanner"]),body.role-teacher #homeTopbar{display:none!important}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&family=Noto+Serif+Bengali:wght@700&display=swap">
+<div id="pub">
+ <div class="bar"><strong data-s="name"></strong><span><a href="#apply" data-go="apply">ভর্তি আবেদন</a> &nbsp; <button class="wbtn" id="openLogin">অ্যাপে লগইন</button></span></div>
+ <div class="hero"><h1 data-s="headline"></h1><p data-s="intro"></p></div>
+ <section><h2>নোটিশ বোর্ড</h2><ul id="pubNotices"></ul></section>
+ <section><h2>আমাদের সম্পর্কে</h2><p data-s="about"></p></section>
+ <section><h2>ক্যাম্পাস</h2><div class="pics" id="pubPics"></div></section>
+ <section id="apply"><h2>ভর্তি আবেদন</h2>
+  <form id="applyForm"><input name="name" placeholder="শিক্ষার্থীর নাম" required><select name="cls" required></select>
+  <select name="gender"><option>ছাত্র</option><option>ছাত্রী</option></select><input name="father" placeholder="পিতার নাম"><input name="mother" placeholder="মাতার নাম">
+  <input name="mobile" inputmode="tel" placeholder="অভিভাবকের মোবাইল (01XXXXXXXXX)" required><textarea name="address" placeholder="ঠিকানা"></textarea>
+  <input name="website" tabindex="-1" autocomplete="off" style="display:none"><button class="wbtn">আবেদন জমা দিন</button></form><p id="applyMsg" role="status"></p></section>
+ <section><h2>যোগাযোগ</h2><p data-s="contact"></p></section>
+</div>
+<dialog id="loginBox"><form id="loginForm"><h3>অ্যাপে লগইন</h3><input name="id" placeholder="admin অথবা শিক্ষক আইডি" required><input name="password" type="password" placeholder="পাসওয়ার্ড" required><button class="wbtn">লগইন</button><button type="button" class="wbtn" onclick="loginBox.close()">বন্ধ</button><p id="loginMsg" role="status"></p></form></dialog>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const api = async body => (await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })).json();
+  const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text || ''; if (cls) e.className = cls; return e; };
+  const def = { name: 'Moon Light International School', headline: 'মুন লাইট ইন্টারন্যাশনাল স্কুলে স্বাগতম', intro: 'ভর্তি আবেদন এখন অনলাইনে।', about: '', notices: '', contact: '', color: '#12325b', closed: false };
+  const labels = { name: 'স্কুলের নাম', headline: 'প্রধান শিরোনাম', intro: 'ছোট পরিচিতি', about: 'আমাদের সম্পর্কে', notices: 'নোটিশ (প্রতি লাইনে একটি)', contact: 'ঠিকানা ও ফোন' };
+  let site = def, role = localStorage.getItem('mlisRole'), device = localStorage.getItem('mlisDevice');
+  if (!device) { device = 'D' + Date.now() + Math.random().toString(36).slice(2); localStorage.setItem('mlisDevice', device); }
+  const logout = () => { localStorage.removeItem('mlisToken'); localStorage.removeItem('mlisRole'); location.reload(); };
+
+  function paint() {
+    document.querySelectorAll('[data-s]').forEach(e => e.textContent = site[e.dataset.s] || '');
+    $('pub').style.setProperty('--c', site.color);
+    const list = String(site.notices || '').split('\n').filter(Boolean);
+    $('pubNotices').replaceChildren(...(list.length ? list : ['এখন কোনো নোটিশ নেই।']).map(t => el('li', t)));
+    $('applyForm').hidden = !!site.closed;
+    if (site.closed) $('applyMsg').textContent = 'এখন ভর্তি আবেদন বন্ধ আছে।';
+  }
+  window.handleSiteData = r => {
+    if (!r.success) return;
+    site = Object.assign({}, def, r.site); paint();
+    $('pubPics').replaceChildren(...r.photos.map(p => { const i = el('img'); i.src = p.src; i.alt = p.caption; return i; }));
+    if ($('siteForm')) fill();
+  };
+  const fill = () => { const f = $('siteForm'); for (const k in def) if (k === 'closed') f[k].checked = site[k]; else f.elements[k].value = site[k]; };
+
+  document.querySelector('[data-go]').onclick = e => { e.preventDefault(); $('apply').scrollIntoView(); };
+  $('openLogin').onclick = () => $('loginBox').showModal();
+  const classes = () => $('applyForm').cls.innerHTML = $('admitClass').innerHTML;
+  classes();
+  $('applyForm').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target, btn = f.querySelector('button'); btn.disabled = true;
+    try {
+      const r = await api(Object.assign(Object.fromEntries(new FormData(f)), { action: 'apply', device }));
+      $('applyMsg').textContent = r.message; if (r.success) f.reset();
+    } catch (x) { $('applyMsg').textContent = 'সংযোগ নেই। আবার চেষ্টা করুন।'; }
+    btn.disabled = false;
+  };
+  $('loginForm').onsubmit = async e => {
+    e.preventDefault(); $('loginMsg').textContent = 'যাচাই হচ্ছে…';
+    try {
+      const r = await api(Object.assign(Object.fromEntries(new FormData(e.target)), { action: 'login' }));
+      if (!r.success) return $('loginMsg').textContent = r.message;
+      localStorage.setItem('mlisToken', r.token); localStorage.setItem('mlisRole', r.role);
+      if (r.defaultPassword) alert('আপনার পাসওয়ার্ড এখনও ১২৩৪। লগইনের পর বদলে নিন।');
+      location.reload();
+    } catch (x) { $('loginMsg').textContent = 'সংযোগ নেই।'; }
+  };
+
+  function passwordBox(host) {
+    const f = el('form'); f.innerHTML = '<h4>পাসওয়ার্ড পরিবর্তন</h4><input type="password" name="oldPassword" placeholder="বর্তমান পাসওয়ার্ড" required><input type="password" name="newPassword" placeholder="নতুন পাসওয়ার্ড" required><button class="wbtn">পাসওয়ার্ড বদলান</button>';
+    f.onsubmit = async e => { e.preventDefault(); const r = await api(Object.assign(Object.fromEntries(new FormData(f)), { action: 'change_password' })); alert(r.message); if (r.success) logout(); };
+    const out = el('button', 'লগআউট', 'wbtn'); out.type = 'button'; out.onclick = logout;
+    host.append(f, out);
+  }
+
+  async function loadApps() {
+    const r = await api({ action: 'applications' }), box = $('appList');
+    if (!r.success) return box.textContent = r.message;
+    box.replaceChildren(...(r.list.length ? r.list : []).map(a => {
+      const d = el('div', '', 'card');
+      d.append(el('strong', a[2] + ' (' + a[3] + ')'), el('div', [a[1], a[8], 'পিতা: ' + a[4], 'মাতা: ' + a[5], a[6], a[7]].join(', ')));
+      const act = (label, fn) => { const b = el('button', label, 'wbtn'); b.onclick = fn; d.append(b); };
+      const close = async status => { await api({ action: 'close_application', appId: a[0], status }); loadApps(); };
+      act('ভর্তি ফর্মে নিন', () => {
+        switchTab('admit');
+        const set = { admitName: a[2], admitClass: a[3], admitFather: a[4], admitMother: a[5], admitMobile: a[6], admitAddress: a[7] };
+        for (const k in set) $(k).value = set[k];
+      });
+      act('ভর্তি হয়েছে', () => confirm('তালিকা থেকে সরাবেন?') && close('ভর্তি'));
+      act('বাতিল', () => confirm('আবেদনটি বাতিল করবেন?') && close('বাতিল'));
+      return d;
+    }));
+    if (!r.list.length) box.textContent = 'নতুন কোনো আবেদন নেই।';
+  }
+
+  function adminTab() {
+    const pane = el('div', '', 'tab-pane no-print'); pane.id = 'tab-website';
+    pane.innerHTML = '<div class="card"><h4>ভর্তি আবেদন</h4><div id="appList"></div></div><div class="card"><h4>ওয়েবসাইট সম্পাদনা</h4><form id="siteForm"></form><small>ওয়েবসাইটের ছবি হোম পেজের স্লাইডার থেকে যোগ বা মুছুন।</small></div><div class="card" id="secBox"></div>';
+    $('tab-dashboard').after(pane);
+    const f = $('siteForm');
+    for (const k in labels) { const i = el(['about', 'notices', 'contact', 'intro'].includes(k) ? 'textarea' : 'input'); i.name = k; f.append(el('label', labels[k]), i); }
+    f.insertAdjacentHTML('beforeend', '<label>রং <input type="color" name="color" style="height:44px"></label><label><input type="checkbox" name="closed" style="width:auto"> ভর্তি আবেদন বন্ধ রাখুন</label><br><button class="wbtn">ওয়েবসাইটে প্রকাশ করুন</button>');
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const s = {}; for (const k in def) s[k] = k === 'closed' ? f[k].checked : f.elements[k].value;
+      const r = await api({ action: 'save_site', site: s }); alert(r.message);
+      if (r.success) { site = s; paint(); }
+    };
+    fill();
+    const view = el('button', 'ওয়েবসাইট দেখুন', 'wbtn'); view.onclick = () => {
+      $('pub').hidden = false; $('openLogin').textContent = 'অ্যাপে ফিরুন'; $('openLogin').onclick = () => $('pub').hidden = true;
+    };
+    pane.prepend(view);
+    const sec = $('secBox'); passwordBox(sec);
+    const tid = el('input'); tid.placeholder = 'শিক্ষক আইডি';
+    const reset = el('button', 'শিক্ষকের পাসওয়ার্ড ১২৩৪ করুন', 'wbtn');
+    reset.onclick = async () => tid.value && alert((await api({ action: 'reset_teacher', id: tid.value })).message);
+    sec.append(el('h4', 'শিক্ষকের পাসওয়ার্ড রিসেট'), tid, reset);
+    const nav = el('button', '', 'nav-btn'); nav.dataset.tab = 'website'; nav.innerHTML = '<span class="nav-icon">🌐</span>ওয়েবসাইট';
+    nav.onclick = () => { switchTab('website', nav); loadApps(); };
+    document.querySelector('.bottom-nav').append(nav);
+  }
+
+  function teacherView() {
+    document.body.classList.add('role-teacher');
+    let node = $('tab-scanner');
+    const keep = [$('scannerDarkCard'), document.querySelector('.manual-card-clean')];
+    [...node.children].forEach(c => { if (!keep.some(k => c === k || c.contains(k))) c.style.display = 'none'; });
+    const open = window.switchTab;
+    window.switchTab = (t, b) => t === 'scanner' && open(t, b);
+    window.openAbsentModal = () => {};
+    const box = el('div', '', 'card'); passwordBox(box); node.append(box);
+  }
+
+  loadJsonp(SCRIPT_URL + '?action=site_data&callback=handleSiteData', 'jsonp-site');
+  paint();
+  if (role && localStorage.getItem('mlisToken')) {
+    $('pub').hidden = true;
+    role === 'admin' ? adminTab() : teacherView();
+    api({ action: 'whoami' }).then(r => r.authError && logout()).catch(() => {});
+  }
 })();
 </script>
 </body>
