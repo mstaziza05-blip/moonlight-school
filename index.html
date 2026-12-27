@@ -3815,7 +3815,7 @@ body.role-teacher .bottom-nav .nav-btn:not([data-tab^="scanner"]),body.role-teac
   <input name="mobile" inputmode="tel" placeholder="অভিভাবকের মোবাইল (01XXXXXXXXX)" required><textarea name="address" placeholder="ঠিকানা"></textarea>
   <input name="website" tabindex="-1" autocomplete="off" style="display:none"><button class="wbtn">আবেদন জমা দিন</button></form><p id="applyMsg" role="status"></p></section>
  <section id="contact"><h2>যোগাযোগ</h2><p data-s="contact"></p><p><a data-link="map" target="_blank" rel="noopener">গুগল ম্যাপে দেখুন</a></p><p><a data-link="facebook" target="_blank" rel="noopener">ফেসবুক পেজ</a></p></section>
- <footer>© <span data-s="name"></span></footer>
+ <footer>© <span data-s="name"></span><div>কারিগরি সহায়তায়: নিরঝুম কম্পিউটার এন্ড ফটোকপি<br>মোবাইল: <a href="tel:01741372180" style="color:inherit">01741372180</a></div></footer>
 </div>
 <dialog id="loginBox"><form id="loginForm"><h3>অ্যাপে লগইন</h3><input name="id" placeholder="admin অথবা শিক্ষক আইডি" required><input name="password" type="password" placeholder="পাসওয়ার্ড" required><button class="wbtn">লগইন</button><button type="button" class="wbtn" onclick="loginBox.close()">বন্ধ</button><p id="loginMsg" role="status"></p></form></dialog>
 <script>
@@ -3935,6 +3935,13 @@ body.role-teacher .bottom-nav .nav-btn:not([data-tab^="scanner"]),body.role-teac
       $('pub').hidden = false; $('openLogin').textContent = 'অ্যাপে ফিরুন'; $('openLogin').onclick = () => $('pub').hidden = true;
     };
     pane.prepend(view);
+    const pics = el('button', '🖼️ স্লাইড শোর ছবি যোগ/মুছুন', 'wbtn'); pics.type = 'button';
+    pics.onclick = () => {
+      switchTab('scanner', document.querySelector('.bottom-nav .nav-btn[data-tab^="scanner"]'));
+      const card = $('sliderManagerCard'); if (card.style.display === 'none') toggleSliderManager();
+      card.scrollIntoView();
+    };
+    pane.prepend(pics);
     const sec = $('secBox'); passwordBox(sec);
     const tid = el('input'); tid.placeholder = 'শিক্ষক আইডি';
     const reset = el('button', 'শিক্ষকের পাসওয়ার্ড ১২৩৪ করুন', 'wbtn');
